@@ -49,7 +49,7 @@ Falha crítica ou alta aberta bloqueia a entrega. Só o usuário pode aceitar o 
 
 ## Verificação automática
 
-`python scripts/scan.py` procura segredos e `.env` no Git. `--staged` verifica o próximo commit.
+`python .claude/skills/mm-sentinela/scripts/scan.py` procura segredos e `.env` no Git. Com `--staged`, verifica o próximo commit.
 
 ## 2FA
 
