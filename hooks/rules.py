@@ -50,7 +50,8 @@ def is_env_file(path):
 def is_protected_config(path):
     normalized = "/" + path.replace("\\", "/").lower()
     return ("/.claude/hooks/" in normalized
-            or "/.claude/skills/mm-sentinela/" in normalized
+            or "/.claude/skills/mm-" in normalized
+            or "/.claude/agents/mm-" in normalized
             or re.search(r"/\.claude/settings(\.local)?\.json$", normalized) is not None)
 
 
@@ -114,7 +115,7 @@ def command_reason(command):
             continue
         if is_env_file(token):
             return "o arquivo .env guarda segredos e não deve ser lido nem alterado pelo agente"
-    touches_guard = re.search(r"\.claude/(?:hooks|skills/mm-sentinela|settings(?:\.local)?\.json)", normalized)
+    touches_guard = re.search(r"\.claude/(?:hooks|skills/mm-|agents/mm-|settings(?:\.local)?\.json)", normalized)
     writes = re.search(r">|\b(?:rm|mv|cp|tee|truncate|chmod|install)\b|\bsed\b[^;&|]*\s-i", normalized)
     if touches_guard and writes:
         return "o agente não pode alterar as próprias travas de segurança"
