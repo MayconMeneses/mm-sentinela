@@ -64,6 +64,8 @@ def pode_gravar(caminho, base, raiz, config):
         return True
     if not raiz or os.path.expandvars(caminho).startswith(("$", "`", "%")):
         return False  # sem saber o destino, nega
+    if os.name != "nt" and re.match(r"^[a-zA-Z]:[/\\]", caminho):
+        return False  # caminho de disco do Windows fora do Windows
     alvo = _real(caminho, base or raiz)
     claude = _real("~/.claude", raiz)
     if _dentro(alvo, claude):  # memória e planos do próprio Claude Code
