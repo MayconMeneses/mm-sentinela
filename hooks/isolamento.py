@@ -18,7 +18,9 @@ CREDENCIAIS = re.compile(
     r"(?i)(?:^|/)(?:\.ssh/(?!known_hosts$|[^/]*\.pub$)[^/]+|\.aws/|\.gnupg/|\.azure/|\.config/gcloud/"
     r"|\.netrc$|\.git-credentials$|\.claude/\.credentials\.json$)")
 SEPARADORES = {";", "&&", "||", "|", "&", "|&", "(", ")", ";;"}
-PREFIXOS = {"sudo", "nohup", "command", "time", "exec"}
+PREFIXOS = {"sudo", "nohup", "command", "time", "exec", "timeout", "xargs", "if", "then", "elif", "else",
+            "while", "until", "do", "{", "!"}
+SHELLS = {"bash", "sh", "zsh", "dash", "powershell", "pwsh", "cmd"}
 GRAVA_TODOS = {"tee", "touch", "mkdir", "rm", "rmdir", "unlink", "truncate", "mv", "chmod", "chown",
                "set-content", "add-content", "out-file", "new-item", "remove-item", "move-item"}
 GRAVA_ULTIMO = {"cp", "install", "ln", "rsync", "copy-item"}
@@ -144,12 +146,43 @@ def partes(comando):
 
 
 def _programa(palavras):
+    prefixado = False
     for indice, palavra in enumerate(palavras):
         if re.match(r"^\w+=", palavra) or palavra in PREFIXOS or palavra == "env" and len(palavras) > indice + 1:
+            prefixado = prefixado or palavra in PREFIXOS
             continue
+        if prefixado and (palavra.startswith("-") or re.match(r"^\d+[smhd]?$|^\{\}$", palavra)):
+            continue  # opções do prefixo, como "timeout 5" e "xargs -n 1"
         nome = palavra.split("/")[-1].lower()
         return (nome[:-4] if nome.endswith(".exe") else nome), palavras[indice + 1:]
     return "", []
+
+
+def _internos(comando):
+    """Comandos escondidos em crases ou em $( ), inclusive dentro de aspas duplas."""
+    return re.findall(r"`([^`]+)`", comando) + re.findall(r"\$\(((?:[^()]|\([^()]*\))+)\)", comando)
+
+
+def _subshell(programa, args):
+    """Comando passado como texto para outro interpretador de comandos."""
+    if programa == "eval":
+        return " ".join(args)
+    if programa in SHELLS:
+        for indice, arg in enumerate(args[:-1]):
+            if re.match(r"(?i)^(-[a-z]*c|-command|/c)$", arg):
+                return " ".join(args[indice + 1:])
+    return None
+
+
+def _valor(args, curta, longas):
+    """Valores de uma opção, nas formas "-o x", "-sSLo x", "--output x" e "--output=x"."""
+    for indice, arg in enumerate(args):
+        nome, igual, valor = arg.partition("=")
+        if nome in longas and igual:
+            yield valor
+        elif indice + 1 < len(args) and (arg in longas or (
+                curta and re.match(r"^-[a-zA-Z]*%s$" % curta, arg))):
+            yield args[indice + 1]
 
 
 def _alvos_de_escrita(programa, args):
@@ -157,17 +190,24 @@ def _alvos_de_escrita(programa, args):
     if programa in GRAVA_TODOS:
         return livres
     if programa in GRAVA_ULTIMO:
-        for indice, arg in enumerate(args[:-1]):
-            if arg in ("-t", "--target-directory", "-Destination"):
-                return [args[indice + 1]]
-        return livres[-1:] if len(livres) > 1 else []
+        destino = list(_valor(args, "t", ("--target-directory", "-Destination")))
+        return destino or (livres[-1:] if len(livres) > 1 else [])
     if programa == "sed" and any(a.startswith(("-i", "--in-place")) for a in args):
         return livres if "-e" in args else livres[1:]
     if programa == "dd":
         return [a[3:] for a in args if a.startswith("of=")]
-    if programa in ("curl", "wget"):
-        saida = ("-o", "--output") if programa == "curl" else ("-O", "--output-document")
-        return [args[i + 1] for i, a in enumerate(args[:-1]) if a in saida and args[i + 1] != "-"]
+    if programa == "curl":
+        return [v for v in _valor(args, "o", ("--output", "--output-dir")) if v != "-"]
+    if programa == "wget":
+        saidas = list(_valor(args, "O", ("--output-document",))) + list(_valor(args, "P", ("--directory-prefix",)))
+        return [v for v in saidas if v != "-"]
+    if programa == "tar" and args and ("--extract" in args or "x" in args[0]):
+        return list(_valor(args, "C", ("--directory",)))
+    if programa == "unzip":
+        return list(_valor(args, "d", ()))
+    if programa == "git" and "clone" in args:
+        depois = [a for a in args[args.index("clone") + 1:] if not a.startswith("-")]
+        return depois[1:2]
     return []
 
 
@@ -199,12 +239,23 @@ def _hosts(programa, args):
     return achados or None
 
 
-def motivo_isolamento(comando, base, raiz, config, protegido):
+def motivo_isolamento(comando, base, raiz, config, protegido, nivel=0):
     """Motivo para bloquear o comando, ou None. `protegido` reconhece arquivo de configuração."""
+    if nivel > 3:
+        return "comando com camadas demais para verificar"
+    for interno in _internos(comando):
+        motivo = motivo_isolamento(interno, base, raiz, config, protegido, nivel + 1)
+        if motivo:
+            return motivo
     atual = base or raiz
     for palavras, destinos in partes(comando):
         programa, args = _programa(palavras)
         livres = [a for a in args if not a.startswith("-")]
+        interno = _subshell(programa, args)
+        if interno is not None:
+            motivo = motivo_isolamento(interno, atual, raiz, config, protegido, nivel + 1)
+            if motivo:
+                return motivo
         if programa == "printenv" or (programa == "env" and not args) or (
                 programa in ("get-childitem", "gci", "ls", "dir") and any(a.lower().startswith("env:") for a in args)):
             return "listar variáveis de ambiente expõe segredos"
