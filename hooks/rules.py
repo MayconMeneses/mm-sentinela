@@ -47,12 +47,18 @@ def is_env_file(path):
     return name == ".env" or name.startswith(".env.")
 
 
+PROTECTED = re.compile(
+    r"/(?:claude\.md|claude\.local\.md|agents\.md|\.mcp\.json|\.gitconfig)$"
+    r"|/(?:\.vscode|\.idea|\.husky)(?:/|$)"
+    r"|/\.git/(?:hooks(?:/|$)|config$)"
+    r"|/\.claude/(?:hooks|agents|commands|skills/mm-[^/]*)(?:/|$)"
+    r"|/\.claude/(?:settings(?:\.local)?|mm-sentinela)\.json$")
+
+
 def is_protected_config(path):
     normalized = "/" + path.replace("\\", "/").lower()
-    return ("/.claude/hooks/" in normalized
-            or "/.claude/skills/mm-" in normalized
-            or "/.claude/agents/mm-" in normalized
-            or re.search(r"/\.claude/settings(\.local)?\.json$", normalized) is not None)
+    normalized = re.sub(r"/(?:\./)+", "/", normalized)
+    return PROTECTED.search(normalized) is not None
 
 
 DANGEROUS_COMMANDS = [
@@ -115,7 +121,7 @@ def command_reason(command):
             continue
         if is_env_file(token):
             return "o arquivo .env guarda segredos e não deve ser lido nem alterado pelo agente"
-    touches_guard = re.search(r"\.claude/(?:hooks|skills/mm-|agents/mm-|settings(?:\.local)?\.json)", normalized)
+    touches_guard = re.search(r"\.claude/(?:hooks|skills/mm-|agents|mm-sentinela\.json|settings(?:\.local)?\.json)", normalized)
     writes = re.search(r">|\b(?:rm|mv|cp|tee|truncate|chmod|install)\b|\bsed\b[^;&|]*\s-i", normalized)
     if touches_guard and writes:
         return "o agente não pode alterar as próprias travas de segurança"
@@ -131,7 +137,7 @@ def file_reason(tool, path, new_text):
     if tool == "Read":
         return None
     if is_protected_config(path):
-        return "o agente não pode alterar as próprias travas de segurança"
+        return "o agente não pode alterar arquivos de configuração e das travas"
     secrets = find_secrets(new_text)
     if secrets:
         return "segredo no conteúdo (%s); use variável de ambiente" % secrets[0][1]

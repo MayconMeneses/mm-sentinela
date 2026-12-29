@@ -34,6 +34,22 @@ class Install(unittest.TestCase):
             subprocess.run(["git", "add", ".claude/skills", ".claude/hooks"], cwd=project, check=True)
             self.assertEqual(subprocess.run([sys.executable, scan], cwd=project, capture_output=True).returncode, 0)
 
+    def test_sandbox_and_old_matcher(self):
+        with tempfile.TemporaryDirectory() as project:
+            self.assertEqual(install(project), 0)
+            settings = Path(project, ".claude", "settings.local.json")
+            data = json.loads(settings.read_text(encoding="utf-8"))
+            data["hooks"]["PreToolUse"][0]["matcher"] = "Bash"
+            settings.write_text(json.dumps(data), encoding="utf-8")
+            result = subprocess.run([sys.executable, str(ROOT / "install.py"), project, "--sandbox"],
+                                    capture_output=True)
+            self.assertEqual(result.returncode, 0)
+            data = json.loads(settings.read_text(encoding="utf-8"))
+            self.assertIn("WebFetch", data["hooks"]["PreToolUse"][0]["matcher"])
+            self.assertTrue(data["sandbox"]["enabled"])
+            self.assertFalse(data["sandbox"]["allowUnsandboxedCommands"])
+            self.assertTrue(Path(project, ".claude", "mm-sentinela.json").exists())
+
     def test_invalid_settings_changes_nothing(self):
         with tempfile.TemporaryDirectory() as project:
             settings = Path(project, ".claude", "settings.local.json")

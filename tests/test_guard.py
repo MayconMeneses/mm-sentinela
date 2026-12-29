@@ -13,9 +13,11 @@ SCAN = os.path.join(ROOT, "scripts", "scan.py")
 FAKE_AWS = "AKIA" + "ABCDEFGHIJKLMNOP"
 
 
-def run_guard(tool, tool_input=None, raw=None):
-    payload = raw if raw is not None else json.dumps({"tool_name": tool, "tool_input": tool_input})
-    return subprocess.run([sys.executable, GUARD], input=payload.encode("utf-8"), capture_output=True).returncode
+def run_guard(tool, tool_input=None, raw=None, cwd="/p"):
+    payload = raw if raw is not None else json.dumps({"tool_name": tool, "tool_input": tool_input, "cwd": cwd})
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+    return subprocess.run([sys.executable, GUARD], input=payload.encode("utf-8"), capture_output=True,
+                          env=env).returncode
 
 
 class Commands(unittest.TestCase):
