@@ -40,6 +40,20 @@ def find_secrets(text):
     return found
 
 
+PUBLISHED_PORT = re.compile(
+    r"^\s*-\s*[\"']?(?:0\.0\.0\.0:)?(?:\d+:)?(3306|5432|6379|9200|11211|27017)(?:/tcp)?[\"']?\s*(?:#.*)?$")
+
+
+def exposed_ports(path, text):
+    """Portas de banco publicadas para a rede em arquivos do Docker Compose."""
+    name = path.replace("\\", "/").split("/")[-1].lower()
+    if not re.match(r"(?:docker-)?compose[\w.\-]*\.ya?ml$", name):
+        return []
+    return [(number, "porta de banco %s aberta para a rede; use 127.0.0.1" % match.group(1))
+            for number, line in enumerate(text.splitlines(), 1)
+            for match in [PUBLISHED_PORT.match(line)] if match]
+
+
 def is_env_file(path):
     name = path.replace("\\", "/").rstrip("/").split("/")[-1].lower()
     if name in (".env.example", ".env.sample", ".env.template"):

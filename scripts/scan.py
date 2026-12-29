@@ -12,7 +12,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "hooks"))
 sys.path.insert(0, HERE)
-from rules import find_secrets, is_env_file  # noqa: E402
+from rules import exposed_ports, find_secrets, is_env_file  # noqa: E402
 
 MAX_BYTES = 2_000_000
 
@@ -51,7 +51,8 @@ def main():
         if len(raw) > MAX_BYTES or b"\0" in raw[:4096]:
             skipped.append(path)
             continue
-        for line, rule in find_secrets(raw.decode("utf-8", "replace")):
+        text = raw.decode("utf-8", "replace")
+        for line, rule in find_secrets(text) + exposed_ports(path, text):
             problems.append("%s:%d: %s" % (path, line, rule))
 
     for item in problems:

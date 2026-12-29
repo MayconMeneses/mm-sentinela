@@ -12,3 +12,16 @@ Partir do princípio de que o modelo vai errar ou ser enganado.
 - [ ] Conteúdo externo marcado como não confiável; filtro de prompt não é defesa suficiente.
 - [ ] Servidores MCP e modelos de origem conhecida.
 - [ ] Quem propõe a ação não é quem aprova sua segurança.
+
+## Riscos de agentes (OWASP Agentic 2026)
+
+- [ ] Objetivo não muda por texto lido de fora (sequestro de objetivo).
+- [ ] Ferramenta usada só para o fim previsto, com parâmetros validados.
+- [ ] Agente sem credencial de pessoa; acesso curto e próprio.
+- [ ] Componentes, MCPs e skills de terceiros revisados antes de instalar.
+- [ ] Código gerado não é executado fora de ambiente isolado.
+- [ ] Memória e diário não aceitam instrução vinda de conteúdo externo.
+- [ ] Mensagem entre agentes é informação, não autorização.
+- [ ] Erro de um agente não se espalha: conferir antes de usar a saída.
+- [ ] Aprovação humana mostra a ação real, não só o resumo do agente.
+- [ ] Há como parar o agente e ver o que ele fez.

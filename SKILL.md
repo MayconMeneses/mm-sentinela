@@ -11,6 +11,8 @@ Defesa de sistemas e dados. Parte da ideia de que tudo começa negado e cada lib
 
 - Nenhuma revisão garante ausência de falhas.
 - O hook usa padrões de texto e pode ser contornado por comando ofuscado ou script. Ele complementa permissões, sandbox, proteção de push e CI, e não os substitui.
+- O hook não vê o que um programa faz por dentro. Isolamento de verdade é o sandbox ou uma máquina virtual.
+- Golpe contra pessoas e sobrecarga de acessos não se resolvem só com código: dizer o que fica de fora.
 - O que não foi verificado aparece como **não verificado**, nunca como seguro.
 
 ## Regras que não se negociam
@@ -27,7 +29,7 @@ Defesa de sistemas e dados. Parte da ideia de que tudo começa negado e cada lib
 
 1. **Mapear:** linguagem, entradas (rotas, formulários, upload, webhooks, filas), dados guardados, segredos, serviços externos, onde roda. Ver [modelagem](references/01-modelagem-de-ameacas.md).
 2. **Escolher checklists** conforme o que existe no projeto (tabela abaixo).
-3. **Verificar lendo o código.** Cada achado precisa de evidência: arquivo e linha.
+3. **Verificar lendo o código.** Cada achado e cada controle aprovado precisa de evidência: arquivo e linha, teste ou saída de comando.
 4. **Classificar:** crítica, alta, média ou baixa.
 5. **Corrigir** uma falha por vez, com um teste que falha antes e passa depois.
 6. **Conferir o diff:** toda linha removida tem justificativa.
@@ -46,10 +48,15 @@ Falha crítica ou alta aberta bloqueia a entrega. Só o usuário pode aceitar o 
 | LLM, agentes, MCP | [Agentes de IA](references/08-agentes-de-ia.md) |
 | Suspeita de invasão ou vazamento | [Resposta a incidentes](references/09-resposta-a-incidentes.md) |
 | Usuário quer segundo fator | [2FA opcional](references/10-2fa.md) |
+| Qualquer projeto, na modelagem | [Como atacam](references/11-como-atacam.md) |
+| Telas ou rotas | [Casos de abuso](references/12-casos-de-abuso.md) |
+| API | [API e ASVS](references/13-api.md) |
+| Servidor, banco, backup, terceiros | [Exposição e detecção](references/14-exposicao-e-deteccao.md) |
 
 ## Verificação automática
 
-`python .claude/skills/mm-sentinela/scripts/scan.py` procura segredos e `.env` no Git. Com `--staged`, verifica o próximo commit.
+`python .claude/skills/mm-sentinela/scripts/scan.py` procura segredos, `.env` no Git e banco exposto no `docker-compose`.
+`python .claude/skills/mm-sentinela/scripts/exposicao.py http://localhost:3000` procura arquivos internos publicados. Com `--staged`, verifica o próximo commit.
 
 ## 2FA
 
